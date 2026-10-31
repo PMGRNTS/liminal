@@ -26,8 +26,8 @@ signal piece_started(new_seed: int)
 @export_range(0.0, 1.0) var tone := 0.5           # 0 = pure sine, 1 = more 2nd and 3rd harmonic
 @export_range(-5, 5) var register := 0            # semitones the upper voices are shifted; set_register()
 @export_enum("Lush", "Dark", "Open", "Dream") var mood := "Lush"   # chord set, see MOODS
-@export var title := "Listen to this algorithm"
-@export var subtitle := "Liminal"
+@export var title := "Liminal"
+@export var subtitle := "--"
 @export var ui_reserve := 132.0                   # px kept free at the bottom for the bar
 
 const MIX_RATE := 44100.0
