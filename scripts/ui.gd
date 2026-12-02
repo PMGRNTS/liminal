@@ -1,15 +1,19 @@
 extends CanvasLayer
 ## Minimal control bar for liminal.gd: play/pause, new piece, next chord, hold,
-## mood, sleep, seed, volume, space, tone, pace, brightness, voices, scroll.
+## record, mood, drift, sleep, seed, volume, space, wave, sine bass, pluck, tone, chorus,
+## breath, pace, key, brightness, voices, scroll.
 ## The bar fades out after a few idle seconds and comes back on mouse or touch.
 ## Keys: Space = play/pause · N = new piece · B = previous piece · → = next chord
-##       1–8 = that chord · ↓ = hold · M = mood · Z = sleep timer · C = copy seed
+##       1–8 = that chord · ↓ = hold · M / Shift+M = next / previous mood
+##       W = wave · Shift+W = sine bass · [ / ] = key down / up · D = drift
+##       P = pluck · R = record · Z = sleep timer · C = copy the share code
 ##       U = unmute all · H = hide/show bar · F = fullscreen
 ## Mouse: click a line to mute it, Shift+click or right-click to solo it.
 
 @export var idle_hide_seconds := 3.0
 
 const SLEEP_MINUTES := [0, 15, 30, 60]
+const DRIFT_MINUTES := [0, 3, 10, 30]
 
 const INK := Color("111111")
 const SUB := Color("8c8c8c")
@@ -20,10 +24,17 @@ var bar: PanelContainer
 var play_btn: Button
 var hold_btn: Button
 var mood_btn: Button
+var wave_btn: Button
+var bass_btn: Button
+var pluck_btn: Button
+var rec_btn: Button
+var drift_btn: Button
+var drift_choice := 0              # index into DRIFT_MINUTES
 var sleep_btn: Button
 var sleep_choice := 0              # index into SLEEP_MINUTES
 var pointing := false              # the cursor is over a line
 var seed_edit: LineEdit
+var sliders := {}                  # liminal.gd property → its slider, for _sync()
 var idle := 0.0
 var hidden_by_user := false
 
@@ -32,6 +43,7 @@ func _ready() -> void:
 	_build()
 	main.paused_changed.connect(_on_paused_changed)
 	main.piece_started.connect(func(_s: int): _show_seed())
+	main.settings_changed.connect(_sync)
 
 
 func _process(delta: float) -> void:
@@ -50,6 +62,10 @@ func _process(delta: float) -> void:
 	var sleep_text := "Sleep" if main.sleep_left <= 0.0 else "%d min" % ceili(main.sleep_left / 60.0)
 	if sleep_btn.text != sleep_text:
 		sleep_btn.text = sleep_text
+	var rec: float = main.recording_seconds()
+	var rec_text := "Rec" if rec < 0.0 else "● %d:%02d" % [int(rec / 60.0), int(rec) % 60]
+	if rec_btn.text != rec_text:
+		rec_btn.text = rec_text
 
 
 func _input(event: InputEvent) -> void:
@@ -89,7 +105,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_DOWN:
 			hold_btn.button_pressed = not hold_btn.button_pressed
 		KEY_M:
-			_next_mood()
+			_next_mood(-1 if key.shift_pressed else 1)
+		KEY_W:
+			if key.shift_pressed:
+				bass_btn.button_pressed = not bass_btn.button_pressed
+			else:
+				_next_wave()
+		KEY_D:
+			_next_drift()
+		KEY_P:
+			pluck_btn.button_pressed = not pluck_btn.button_pressed
+		KEY_R:
+			_toggle_recording()
+		KEY_BRACKETLEFT, KEY_BRACKETRIGHT:
+			main.set_transpose(main.transpose + (1 if key.keycode == KEY_BRACKETRIGHT else -1))
+			_sync()
 		KEY_Z:
 			_next_sleep()
 		KEY_U:
@@ -116,10 +146,29 @@ func _on_paused_changed(is_paused: bool) -> void:
 	play_btn.text = "Play" if is_paused else "Pause"
 
 
-func _next_mood() -> void:
+func _next_mood(step := 1) -> void:
 	var names: Array = main.MOODS.keys()
-	main.set_mood(names[(names.find(main.mood) + 1) % names.size()])
+	main.set_mood(names[posmod(names.find(main.mood) + step, names.size())])
 	_show_mood()
+
+
+func _next_wave() -> void:
+	main.wave = (main.wave + 1) % main.WAVES.size()
+	wave_btn.text = main.WAVES[main.wave]
+
+
+func _next_drift() -> void:
+	drift_choice = (drift_choice + 1) % DRIFT_MINUTES.size()
+	main.set_drift(DRIFT_MINUTES[drift_choice])
+	drift_btn.text = "Drift" if drift_choice == 0 else "Drift %d" % DRIFT_MINUTES[drift_choice]
+
+
+func _toggle_recording() -> void:
+	var saved: String = main.toggle_recording()
+	if saved != "":
+		rec_btn.tooltip_text = "R: record what you hear to a WAV file\nLast saved: " + saved
+		seed_edit.text = "Saved"
+		get_tree().create_timer(1.5).timeout.connect(_show_seed)
 
 
 func _next_sleep() -> void:
@@ -129,10 +178,10 @@ func _next_sleep() -> void:
 
 func _show_mood() -> void:
 	mood_btn.text = main.mood
-	var tip := "M: next mood"
+	var tip := "M: next mood · Shift+M: previous"
 	var chords: Array = main.MOODS[main.mood]   # main.chords is not set yet on the first call
 	for i in chords.size():
-		tip += "\n%d  %s" % [i + 1, chords[i][0]]
+		tip += "\n%d  %s" % [i + 1, main.chord_name(chords[i])]
 	mood_btn.tooltip_text = tip
 
 
@@ -142,10 +191,18 @@ func _show_seed() -> void:
 
 
 func _on_seed_submitted(text: String) -> void:
-	var s: int = main.parse_seed(text)
 	seed_edit.release_focus()
-	if s != 0:
-		main.new_piece(s)
+	main.apply_code(text)
+
+
+## Show what liminal.gd has now, after a code or a key changed it.
+func _sync() -> void:
+	for prop in sliders:
+		sliders[prop].set_value_no_signal(main.get(prop))
+	wave_btn.text = main.WAVES[main.wave]
+	bass_btn.set_pressed_no_signal(main.sine_bass)
+	pluck_btn.set_pressed_no_signal(main.pluck)
+	_show_mood()
 
 
 # ---------------------------------------------------------------- layout
@@ -163,7 +220,7 @@ func _build() -> void:
 	strip.anchor_right = 1.0
 	strip.anchor_top = 1.0
 	strip.anchor_bottom = 1.0
-	strip.offset_top = -124.0
+	strip.offset_top = -156.0
 	strip.offset_bottom = -12.0
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(strip)
@@ -173,10 +230,9 @@ func _build() -> void:
 
 	var rows := VBoxContainer.new()
 	bar.add_child(rows)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	rows.add_child(row)
 
+	# playing
+	var row := _row(rows)
 	play_btn = _button("Pause", "Space", func(): main.toggle_pause())
 	play_btn.custom_minimum_size.x = 64
 	row.add_child(play_btn)
@@ -186,18 +242,18 @@ func _build() -> void:
 	hold_btn.toggle_mode = true
 	hold_btn.toggled.connect(func(on: bool): main.set_held(on))
 	row.add_child(hold_btn)
-	mood_btn = _button("", "", _next_mood)
-	row.add_child(mood_btn)
-	_show_mood()
+	rec_btn = _button("Rec", "R: record what you hear to a WAV file in Downloads", _toggle_recording)
+	rec_btn.custom_minimum_size.x = 60
+	row.add_child(rec_btn)
 	sleep_btn = _button("Sleep", "Z: fade out and pause after 15, 30 or 60 minutes", _next_sleep)
-	sleep_btn.custom_minimum_size.x = 64
+	sleep_btn.custom_minimum_size.x = 60
 	row.add_child(sleep_btn)
 	seed_edit = LineEdit.new()
-	seed_edit.max_length = 10
+	seed_edit.max_length = 200
 	seed_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	seed_edit.custom_minimum_size.x = 96
 	seed_edit.select_all_on_focus = true
-	seed_edit.tooltip_text = "Seed: type one and press Enter · C: copy it"
+	seed_edit.tooltip_text = "Seed: type one, or paste a shared code or link, and press Enter\nC: copy this piece's code (its seed, mood, key and sound)"
 	seed_edit.text_submitted.connect(_on_seed_submitted)
 	seed_edit.focus_exited.connect(_show_seed)
 	seed_edit.gui_input.connect(func(e: InputEvent):
@@ -205,29 +261,61 @@ func _build() -> void:
 			seed_edit.release_focus())
 	row.add_child(seed_edit)
 
-	row = HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	rows.add_child(row)
+	# harmony
+	row = _row(rows)
+	mood_btn = _button("", "", _next_mood)
+	mood_btn.custom_minimum_size.x = 64
+	row.add_child(mood_btn)
+	_show_mood()
+	drift_btn = _button("Drift", "D: every 3, 10 or 30 minutes, wander to a neighbouring mood\n(the moods run bright to dark; Hold pauses it)", _next_drift)
+	drift_btn.custom_minimum_size.x = 72
+	row.add_child(drift_btn)
+	row.add_child(_label("Key"))
+	row.add_child(_shared_slider("transpose", -5, 6, 1, func(v: float): main.set_transpose(int(v)); _show_mood()))
+	row.add_child(_label("Bright"))
+	row.add_child(_shared_slider("register", -5, 5, 1, func(v: float): main.set_register(int(v))))
+	row.add_child(_label("Voices"))
+	row.add_child(_shared_slider("voice_count", 3, main.MAX_VOICES, 1, func(v: float): main.set_voices(int(v))))
+
 	# sound
+	row = _row(rows)
+	wave_btn = _button(main.WAVES[main.wave], "W: next wave (Sine, Triangle, Saw, Square)", _next_wave)
+	wave_btn.custom_minimum_size.x = 76
+	row.add_child(wave_btn)
+	bass_btn = _button("Sine bass", "Shift+W: keep the bass a pure sine whatever the wave", Callable())
+	bass_btn.toggle_mode = true
+	bass_btn.button_pressed = main.sine_bass
+	bass_btn.toggled.connect(func(on: bool): main.sine_bass = on)
+	row.add_child(bass_btn)
+	pluck_btn = _button("Pluck", "P: notes strike and fade, like a harp, instead of gliding", Callable())
+	pluck_btn.toggle_mode = true
+	pluck_btn.button_pressed = main.pluck
+	pluck_btn.toggled.connect(func(on: bool): main.set_pluck(on))
+	row.add_child(pluck_btn)
+	row.add_child(_label("Tone"))
+	row.add_child(_shared_slider("tone", 0.0, 1.0, 0.01, func(v: float): main.tone = v))
+	row.add_child(_label("Chorus"))
+	row.add_child(_shared_slider("chorus", 0.0, 1.0, 0.01, func(v: float): main.chorus = v))
+
+	# room, time and picture
+	row = _row(rows)
 	row.add_child(_label("Vol"))
 	row.add_child(_slider(0.0, 1.0, 0.01, main.volume, func(v: float): main.volume = v))
 	row.add_child(_label("Space"))
-	row.add_child(_slider(0.0, 1.0, 0.01, main.space, func(v: float): main.space = v))
-	row.add_child(_label("Tone"))
-	row.add_child(_slider(0.0, 1.0, 0.01, main.tone, func(v: float): main.tone = v))
-
-	# music and picture
-	row = HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	rows.add_child(row)
+	row.add_child(_shared_slider("space", 0.0, 1.0, 0.01, func(v: float): main.space = v))
+	row.add_child(_label("Breath"))
+	row.add_child(_shared_slider("breath", 0.0, 1.0, 0.01, func(v: float): main.breath = v))
 	row.add_child(_label("Pace"))
-	row.add_child(_slider(0.5, 2.0, 0.05, main.pace, func(v: float): main.pace = v))
-	row.add_child(_label("Bright"))
-	row.add_child(_slider(-5, 5, 1, main.register, func(v: float): main.set_register(int(v))))
-	row.add_child(_label("Voices"))
-	row.add_child(_slider(3, main.MAX_VOICES, 1, main.voice_count, func(v: float): main.set_voices(int(v))))
+	row.add_child(_shared_slider("pace", 0.5, 2.0, 0.05, func(v: float): main.pace = v))
 	row.add_child(_label("Scroll"))
 	row.add_child(_slider(main.MIN_SCROLL, 80.0, 1.0, main.scroll_px_per_sec, func(v: float): main.scroll_px_per_sec = v))
+
+
+func _row(rows: VBoxContainer) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	rows.add_child(row)
+	return row
 
 
 func _button(text: String, tip: String, action: Callable) -> Button:
@@ -253,11 +341,17 @@ func _slider(lo: float, hi: float, step: float, value: float, on_change: Callabl
 	s.max_value = hi
 	s.step = step
 	s.value = value
-	s.custom_minimum_size = Vector2(64, 0)
+	s.custom_minimum_size = Vector2(50, 0)
 	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	s.focus_mode = Control.FOCUS_NONE
 	s.value_changed.connect(on_change)
 	return s
+
+
+## A slider for a setting a share code carries, kept in step by _sync().
+func _shared_slider(prop: String, lo: float, hi: float, step: float, on_change: Callable) -> HSlider:
+	sliders[prop] = _slider(lo, hi, step, main.get(prop), on_change)
+	return sliders[prop]
 
 
 # ---------------------------------------------------------------- look
@@ -276,7 +370,7 @@ func _make_theme() -> Theme:
 	panel.content_margin_top = 8.0
 	panel.content_margin_bottom = 8.0
 	th.set_stylebox("panel", "PanelContainer", panel)
-	th.set_constant("separation", "HBoxContainer", 10)
+	th.set_constant("separation", "HBoxContainer", 8)
 	th.set_constant("separation", "VBoxContainer", 6)
 
 	var states := {"normal": 0.05, "hover": 0.10, "pressed": 0.16, "hover_pressed": 0.16, "disabled": 0.03}
