@@ -1,0 +1,200 @@
+:root {
+  --bg: #f7f7f5;
+  --ink: #111;
+  --sub: #8c8c8c;
+  --font: "Open Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+body {
+  font: 13px/1.2 var(--font);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* The control bar: fades out after a few idle seconds. */
+#bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.25s, visibility 0s;
+}
+
+#bar.idle {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s, visibility 0s 0.25s;
+}
+
+#bar.off {
+  display: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+button {
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--ink);
+  background: rgba(0, 0, 0, 0.05);
+  border: 0;
+  border-radius: 8px;
+  padding: 4px 10px;
+  min-height: 24px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  button:hover { background: rgba(0, 0, 0, 0.10); }
+}
+
+button:active,
+button[aria-pressed="true"] {
+  background: rgba(0, 0, 0, 0.16);
+}
+
+button:focus { outline: none; }
+button:focus-visible { outline: 1px solid rgba(0, 0, 0, 0.3); }
+
+.w60 { min-width: 60px; }
+.w64 { min-width: 64px; }
+.w72 { min-width: 72px; }
+.w76 { min-width: 76px; }
+
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+
+#seed {
+  box-sizing: border-box;
+  width: 96px;
+  font: inherit;
+  text-align: center;
+  color: var(--ink);
+  background: rgba(0, 0, 0, 0.05);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 3px 8px;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#seed:focus {
+  border-color: rgba(0, 0, 0, 0.3);
+}
+
+#seed::selection {
+  background: rgba(0, 0, 0, 0.15);
+}
+
+/* Sliders: a thin track, filled in ink up to a round handle. --p is set in app.js. */
+input[type="range"] {
+  --p: 50%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 50px;
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+
+input[type="range"]:focus { outline: none; }
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--ink) var(--p), rgba(0, 0, 0, 0.12) var(--p));
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* Narrow screens: the bar takes the full width; the buttons come first,
+   then the sliders, three to a line. */
+@media (max-width: 560px) {
+  body { font-size: 12px; }
+  #bar {
+    width: calc(100vw - 16px);
+    flex-flow: row wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px;
+  }
+  .row { display: contents; }
+  button { flex: 1 1 auto; min-width: 0; padding: 5px 6px; }
+  .w60, .w64, .w72, .w76 { min-width: 0; }
+  #seed { order: 1; flex: 1 1 88px; }
+  label { order: 2; flex: 0 1 calc(33.3% - 4px); min-width: 0; justify-content: space-between; gap: 6px; }
+  input[type="range"] { flex: 1 1 0; width: 0; min-width: 36px; height: 22px; }
+}

@@ -8,6 +8,9 @@ in real time; there are no audio files.
 Open Godot 4.3 or newer, choose **Import**, pick this folder's `project.godot`,
 then press **Play** (F5).
 
+Or open the web version (see [On the web](#on-the-web)): the same piece in a
+browser, with no install.
+
 ## Controls
 
 | Control | Key | What it does |
@@ -58,6 +61,7 @@ scroll, drift and sleep are never shared.
   scroll speed, title and subtitle.
 - `scripts/ui.gd`: the control bar, built and styled in code.
 - `main.tscn`: a Node2D (liminal.gd) with a CanvasLayer child (ui.gd).
+- `docs/`: the web version (see On the web).
 
 ## How it works
 
@@ -77,3 +81,39 @@ build, the browser keeps audio silent until the first click or key press.
 The page address always carries the current code
 (`?seed=1A2B3C4D&mood=Noir&wave=Saw`), so a piece can be shared as a link,
 and C copies that link.
+
+## On the web
+
+`docs/` holds a version of Liminal in plain HTML and JavaScript: no Godot, no
+build step, under 100 KB. It has the same moods, controls, keys and share codes,
+and a seed plays the same piece in both versions.
+
+- `docs/index.html`, `docs/style.css`: the page and the control bar.
+- `docs/app.js`: drawing, controls, the page address, recording and copying links.
+- `docs/synth.js`: the music and the sound. It runs as an AudioWorklet on the
+  browser's audio thread, so chord changes, Sleep and Drift keep time even in
+  a background tab. Reverb and low-pass are ports of Godot's.
+- `docs/music.js`: the chord sets, glide and pluck curves, and share codes,
+  shared by the two.
+- `docs/.gdignore` keeps Godot from importing the folder; `docs/.nojekyll`
+  tells GitHub Pages to serve it as is.
+
+To publish it on GitHub Pages: in the repository's **Settings → Pages**, set
+**Source** to *Deploy from a branch*, pick the branch (for example `main`) and
+the `/docs` folder, and save. The page appears at
+`https://<user>.github.io/<repository>/` a minute later.
+
+To try it locally, serve the folder rather than opening the file (browsers
+only run audio worklets from a web server):
+
+```
+cd docs
+python3 -m http.server 8000
+```
+
+then open http://localhost:8000. Sound starts with the first click or key
+press. The page address always carries the current piece, so a link can be
+shared at any moment, and C copies it. Rec saves a WAV file as a download.
+To keep the levels clean, the web version trims the reverb's wet level a
+little and puts a gentle limiter at the end, so very large Space settings
+never clip.
