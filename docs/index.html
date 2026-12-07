@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Liminal</title>
+<meta name="description" content="Listen to this algorithm: slowly drifting, voice-led chords, drawn as lines. Every sound is generated in real time.">
+<meta name="theme-color" content="#f7f7f5">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Voices drawn as lines; click a line to mute it"></canvas>
+
+<div id="bar" class="idle" role="toolbar" aria-label="Controls">
+  <div class="row">
+    <button id="play" class="w64" title="Space">Pause</button>
+    <button id="new" title="N: new piece with a new seed · B: previous piece">New</button>
+    <button id="next" title="→: next chord now · 1–8: that chord">Next</button>
+    <button id="hold" title="↓: stay on this chord" aria-pressed="false">Hold</button>
+    <button id="rec" class="w60" title="R: record what you hear to a WAV file">Rec</button>
+    <button id="sleep" class="w60" title="Z: fade out and pause after 15, 30 or 60 minutes">Sleep</button>
+    <input id="seed" type="text" maxlength="200" spellcheck="false" autocomplete="off" autocapitalize="characters"
+      aria-label="Seed"
+      title="Seed: type one, or paste a shared code or link, and press Enter&#10;C: copy this piece's link (its seed, mood, key and sound)">
+  </div>
+  <div class="row">
+    <button id="mood" class="w64">Lush</button>
+    <button id="drift" class="w72" title="D: every 3, 10 or 30 minutes, wander to a neighbouring mood&#10;(the moods run bright to dark; Hold pauses it)">Drift</button>
+    <label title="[ ]: move every mood to another key">Key <input type="range" data-key="key" min="-5" max="6" step="1"></label>
+    <label title="Shift the upper voices up or down">Bright <input type="range" data-key="bright" min="-5" max="5" step="1"></label>
+    <label title="3 to 12 voices">Voices <input type="range" data-key="voices" min="3" max="12" step="1"></label>
+  </div>
+  <div class="row">
+    <button id="wave" class="w76" title="W: next wave (Sine, Triangle, Saw, Square)">Sine</button>
+    <button id="bass" title="Shift+W: keep the bass a pure sine whatever the wave" aria-pressed="false">Sine bass</button>
+    <button id="pluck" title="P: notes strike and fade, like a harp, instead of gliding" aria-pressed="false">Pluck</button>
+    <label title="Sine: pure to organ-like · other waves: dark to bright">Tone <input type="range" data-key="tone" min="0" max="1" step="0.01"></label>
+    <label title="A slightly detuned copy of every voice, panned apart">Chorus <input type="range" data-key="chorus" min="0" max="1" step="0.01"></label>
+  </div>
+  <div class="row">
+    <label title="Master volume">Vol <input type="range" data-key="volume" min="0" max="1" step="0.01"></label>
+    <label title="Size and amount of the reverb">Space <input type="range" data-key="space" min="0" max="1" step="0.01"></label>
+    <label title="Each voice slowly swells and fades on its own">Breath <input type="range" data-key="breath" min="0" max="1" step="0.01"></label>
+    <label title="Speed of chord changes and glides">Pace <input type="range" data-key="pace" min="0.5" max="2" step="0.05"></label>
+    <label title="How fast the lines move left; slower shows more history">Scroll <input type="range" data-key="scroll" min="10" max="80" step="1"></label>
+  </div>
+</div>
+
+<script src="music.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
